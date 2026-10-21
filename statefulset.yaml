@@ -1,5 +1,5 @@
 apiVersion: apps/v1
-kind: Deployment
+kind: StatefulSet
 metadata:
   name: mariadb
   labels:
@@ -7,12 +7,14 @@ metadata:
 spec:
   replicas: 1
   revisionHistoryLimit: 3
-  # Banco de dados em PVC RWO: com RollingUpdate o kustomize/Deployment pode
-  # subir um 2º pod antes de matar o 1º, e os dois abrem o mesmo datadir ->
-  # corrupção. `Recreate` garante um pod por vez. (No cluster hoje está a
-  # strategy padrão RollingUpdate — este é o principal ajuste vs. o publicado.)
-  strategy:
-    type: Recreate
+  # StatefulSet (era Deployment até 2026-10-21): garante no máximo UM pod
+  # `mariadb-0` por vez, inclusive quando o pod é apagado/despejado — o
+  # ReplicaSet de um Deployment cria o substituto antes do antigo terminar, e
+  # RWO não impede dois pods no mesmo node (cluster de node único). Ver README.
+  serviceName: mariadb-headless
+  podManagementPolicy: OrderedReady
+  updateStrategy:
+    type: RollingUpdate
   selector:
     matchLabels:
       app: mariadb
@@ -70,6 +72,9 @@ spec:
               memory: "384Mi"
             limits:
               memory: "1Gi"
+      # PVC existente (pvc.yaml), sem volumeClaimTemplates: 1 réplica só, e assim
+      # a migração do Deployment não precisou copiar dados. O PV está com
+      # reclaimPolicy Retain (apagar o PVC não apaga os dados).
       volumes:
         - name: mariadb-storage
           persistentVolumeClaim:

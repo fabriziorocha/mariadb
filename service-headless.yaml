@@ -1,0 +1,19 @@
+# Service "governante" do StatefulSet (spec.serviceName): dá DNS estável ao pod
+# (mariadb-0.mariadb-headless.mariadb.svc.cluster.local). Os clientes continuam
+# usando o Service `mariadb` (ClusterIP), que não mudou.
+apiVersion: v1
+kind: Service
+metadata:
+  name: mariadb-headless
+  labels:
+    app: mariadb
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: false
+  selector:
+    app: mariadb
+  ports:
+    - name: mysql
+      protocol: TCP
+      port: 3306
+      targetPort: 3306
