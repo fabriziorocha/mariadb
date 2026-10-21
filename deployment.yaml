@@ -24,11 +24,22 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: mariadb
-          image: mariadb:11.8
+          # Versão fixada (era `mariadb:11.8`, que anda sozinha a cada patch num
+          # restart). 11.8.9 é a que rodava no cluster em 2026-10-21.
+          image: mariadb:11.8.9
           args:
             # buffer pool 256M + ~overhead do mysqld => steady ~330Mi observado.
             # O limite de 1Gi é folga para picos de conexões/temp tables/mysqldump.
             - "--innodb-buffer-pool-size=256M"
+            # Avisos do "Database checks" do Nextcloud 35 (serverinfo), 2026-10-21:
+            # 81% das tabelas temporárias iam para disco com 16M (padrão). Tabelas
+            # temporárias com TEXT/BLOB vão para disco de qualquer jeito.
+            # Custo: até 64M por tabela temporária; máx. de conexões observado ~15.
+            - "--tmp-table-size=64M"
+            - "--max-heap-table-size=64M"
+            # Redo log de 96M (padrão) forçava checkpoints frequentes. O MariaDB
+            # redimensiona o redo log sozinho na subida.
+            - "--innodb-log-file-size=256M"
           envFrom:
             - configMapRef:
                 name: mariadb-config

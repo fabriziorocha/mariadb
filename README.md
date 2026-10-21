@@ -63,10 +63,33 @@ fonte da verdade e foi aplicado:
 > reiniciado 2 dias antes) e o MariaDB ficou fora do ar. Destravado com
 > `kubectl -n mariadb scale deploy/mariadb --replicas=0 && ... --replicas=1`.
 
+## Ajuste de desempenho (2026-10-21)
+
+O Nextcloud 35 ganhou uma tela "Database checks" (app `serverinfo`, em
+Configurações de administração → Informações do sistema). Ela apontou 2 avisos,
+corrigidos com `args` no `deployment.yaml`:
+
+| Parâmetro | Antes | Agora | Por quê |
+|---|---|---|---|
+| `--tmp-table-size` / `--max-heap-table-size` | 16M (padrão) | **64M** | 81% das tabelas temporárias iam para disco. As que têm TEXT/BLOB vão para disco de qualquer jeito, então o número não zera |
+| `--innodb-log-file-size` | 96M (padrão) | **256M** | Redo log pequeno força checkpoints frequentes. O MariaDB redimensiona sozinho na subida (`Resizing redo log from 96.000MiB to 256.000MiB`) |
+
+Ficaram de fora, de propósito: `slow_query_log`/`long_query_time` (dicas, não
+avisos) e as 5 dicas de desempenho (taxas de leitura/join, que vêm das
+consultas do próprio Nextcloud). As checagens que dependem de contador
+(inclusive a de tabelas temporárias) só voltam a ser avaliadas depois de 24 h
+de MariaDB no ar, e a tela do Nextcloud guarda o resultado por até 24 h.
+
+O `kubectl apply` mostra `would violate PodSecurity "restricted:latest"`: é só
+o `warn` padrão do cluster. O namespace não tem rótulo de PSA e o `enforce`
+padrão (`baseline`) aceita o pod.
+
 ## Pendências
 
 1. **Sem backup**. Agendar `mariadb-dump` (CronJob) + snapshot do PVC.
 2. **Namespace sem Pod Security Admission** e pod sem `securityContext`.
 3. **Deployment** (não StatefulSet). Para 1 réplica com PVC RWO funciona, mas
    um StatefulSet seria mais adequado para banco.
-4. Imagem por tag flutuante `mariadb:11.8` (não fixada por digest).
+4. ~~Imagem por tag flutuante `mariadb:11.8`~~ — **resolvido em 2026-10-21**:
+   fixada em `mariadb:11.8.9` (a versão que já rodava). Não é digest; patch
+   novo exige trocar a tag no `deployment.yaml`.
