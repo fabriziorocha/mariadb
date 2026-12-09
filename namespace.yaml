@@ -6,3 +6,9 @@ metadata:
   # oficial do MariaDB roda como root no entrypoint (faz chown do datadir);
   # não passaria no perfil `restricted` sem ajustes. Mantido sem PSA para
   # refletir o estado real.
+  labels:
+    # Software de terceiros (não desenvolvido por nós).
+    lynkado.com.br/owner: third-party
+  annotations:
+    # Repositório com os manifests deste deploy.
+    lynkado.com.br/repo: https://github.com/fabriziorocha/mariadb
